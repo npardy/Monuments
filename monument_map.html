@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Monuments Map Viewer</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Leaflet Marker Cluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+
+        .sidebar {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 400px;
+            max-height: calc(100vh - 20px);
+            background: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            border-radius: 8px;
+            z-index: 1000;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .sidebar.active {
+            display: block;
+        }
+
+        .sidebar-header {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            border-radius: 8px 8px 0 0;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .sidebar-header h2 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .sidebar-header .close-btn {
+            position: absolute;
+            right: 10px;
+            top: 10px;
+            background: #e74c3c;
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 28px;
+        }
+
+        .sidebar-content {
+            padding: 15px;
+        }
+
+        .data-section {
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .data-section-header {
+            background: #34495e;
+            color: white;
+            padding: 10px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .data-section-header:hover {
+            background: #2c3e50;
+        }
+
+        .data-section-content {
+            padding: 10px;
+            background: #f8f9fa;
+        }
+
+        .data-section-content.collapsed {
+            display: none;
+        }
+
+        .data-row {
+            display: flex;
+            padding: 5px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .data-row:last-child {
+            border-bottom: none;
+        }
+
+        .data-label {
+            font-weight: bold;
+            width: 120px;
+            flex-shrink: 0;
+        }
+
+        .data-value {
+            flex: 1;
+            word-break: break-word;
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            z-index: 1000;
+            max-width: 300px;
+        }
+
+        .control-panel h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .control-panel button {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .control-panel button:hover {
+            background: #2980b9;
+        }
+
+        .control-panel button.danger {
+            background: #e74c3c;
+        }
+
+        .control-panel button.danger:hover {
+            background: #c0392b;
+        }
+
+        .control-panel button.success {
+            background: #27ae60;
+        }
+
+        .control-panel button.success:hover {
+            background: #229954;
+        }
+
+        .control-panel .info {
+            margin-top: 10px;
+            padding: 10px;
+            background: #ecf0f1;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .search-panel {
+            position: absolute;
+            top: 10px;
+            left: 320px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            z-index: 1000;
+            width: 300px;
+        }
+
+        .search-panel h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .search-panel input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .search-results {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 10px;
+            border-top: 1px solid #ddd;
+        }
+
+        .search-result-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .search-result-item:hover {
+            background: #f0f0f0;
+        }
+
+        .search-result-item strong {
+            display: block;
+            color: #2c3e50;
+        }
+
+        .search-result-item small {
+            color: #666;
+        }
+
+        .no-results {
+            padding: 20px;
+            text-align: center;
+            color: #666;
+        }
+
+        .checkbox-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .checkbox-container input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            pointer-events: all;
+            cursor: pointer;
+        }
+
+        .epoch-item {
+            background: white;
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 4px;
+            border-left: 4px solid #3498db;
+        }
+
+        .description-text {
+            background: white;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            line-height: 1.4;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        /* Custom marker colors */
+        .marker-selected {
+            filter: hue-rotate(120deg);
+        }
+
+        .leaflet-popup-content {
+            min-width: 200px;
+        }
+
+        .popup-checkbox {
+            margin: 10px 0;
+        }
+
+        .popup-checkbox label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .popup-checkbox input {
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <div class="control-panel">
+        <h3>Monument Controls</h3>
+        <button onclick="toggleSelectionMode()">
+            <span id="selectionModeText">Enable Selection Mode</span>
+        </button>
+        <button class="danger" onclick="clearSelection()">Clear Selection</button>
+        <button class="success" onclick="exportSelected()">Export Selected to PNEZD CSV</button>
+        <div class="info">
+            <strong>Selected:</strong> <span id="selectedCount">0</span> monuments<br>
+            <strong>Total:</strong> <span id="totalCount">0</span> monuments
+        </div>
+        <div class="info" style="margin-top: 10px;">
+            <small>Click on a monument to view details. Enable selection mode to select multiple monuments for export.</small>
+        </div>
+    </div>
+
+    <div class="search-panel">
+        <h3>Search Monuments</h3>
+        <input type="text" id="searchInput" placeholder="Search by name, community, or place..."
+               oninput="searchMonuments()" />
+        <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2 id="monumentName">Monument Details</h2>
+            <button class="close-btn" onclick="closeSidebar()">×</button>
+        </div>
+        <div class="sidebar-content" id="sidebarContent">
+            <!-- Content will be populated dynamically -->
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Leaflet Marker Cluster JS -->
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <script>
+        // Global variables
+        let map;
+        let markersLayer;
+        let monumentsData = [];
+        let selectedMonuments = new Set();
+        let selectionMode = false;
+
+        // Initialize map
+        function initMap() {
+            // Center on Newfoundland
+            map = L.map('map').setView([47.5, -53.5], 8);
+
+            // Add Satellite imagery base layer
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Add street labels overlay
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Initialize marker cluster group
+            markersLayer = L.markerClusterGroup({
+                maxClusterRadius: 50,
+                spiderfyOnMaxZoom: true,
+                showCoverageOnHover: false,
+                zoomToBoundsOnClick: true
+            });
+
+            map.addLayer(markersLayer);
+
+            // Load monuments data
+            loadMonuments();
+        }
+
+        // Load monuments from CSV
+        function loadMonuments() {
+            Papa.parse('monuments_map_data.csv', {
+                download: true,
+                header: true,
+                complete: function(results) {
+                    monumentsData = results.data.filter(row => row.NAME && row.LAT_DD && row.LON_DD);
+                    displayMonuments();
+                    document.getElementById('totalCount').textContent = monumentsData.length;
+                },
+                error: function(error) {
+                    alert('Error loading monument data: ' + error.message);
+                }
+            });
+        }
+
+        // Create triangle marker icon
+        function createTriangleIcon() {
+            const triangleSvg = `
+                <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="12,3 21,21 3,21" fill="#3498db" stroke="#2c3e50" stroke-width="2"/>
+                </svg>
+            `;
+            return L.divIcon({
+                html: triangleSvg,
+                className: 'triangle-marker',
+                iconSize: [24, 24],
+                iconAnchor: [12, 21],
+                popupAnchor: [0, -21]
+            });
+        }
+
+        // Create marker with label
+        function createMarkerWithLabel(lat, lon, name) {
+            const icon = createTriangleIcon();
+            const marker = L.marker([lat, lon], { icon: icon });
+
+            // Create a text label
+            const label = L.marker([lat, lon], {
+                icon: L.divIcon({
+                    className: 'marker-label',
+                    html: `<div style="background: white; padding: 2px 6px; border: 1px solid #2c3e50; border-radius: 3px; font-size: 11px; font-weight: bold; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">${name}</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 32]
+                })
+            });
+
+            return { marker, label };
+        }
+
+        // Display monuments on map
+        function displayMonuments() {
+            markersLayer.clearLayers();
+
+            monumentsData.forEach((monument, index) => {
+                const lat = parseFloat(monument.LAT_DD);
+                const lon = parseFloat(monument.LON_DD);
+
+                if (isNaN(lat) || isNaN(lon)) return;
+
+                const { marker, label } = createMarkerWithLabel(lat, lon, monument.NAME);
+
+                marker.options.monumentData = monument;
+                marker.options.monumentIndex = index;
+
+                // Create popup
+                const popupContent = createPopupContent(monument, index);
+                marker.bindPopup(popupContent, { maxWidth: 300 });
+
+                // Add click handler
+                marker.on('click', function(e) {
+                    if (selectionMode) {
+                        toggleMonumentSelection(index);
+                    } else {
+                        showMonumentDetails(monument);
+                    }
+                });
+
+                markersLayer.addLayer(marker);
+                markersLayer.addLayer(label);
+            });
+        }
+
+        // Get most recent coordinate data
+        function getMostRecentCoordinate(monument) {
+            let north = 'N/A', east = 'N/A', elev = 'N/A', condition = 'UNKNOWN';
+
+            // Try NAD83 first (most recent)
+            if (monument.NAD83_JSON && monument.NAD83_JSON !== '[]') {
+                try {
+                    const nad83Data = JSON.parse(monument.NAD83_JSON);
+                    if (Array.isArray(nad83Data) && nad83Data.length > 0) {
+                        const latest = nad83Data[nad83Data.length - 1];
+                        north = latest.north || 'N/A';
+                        east = latest.east || 'N/A';
+                        elev = latest.elev || 'N/A';
+                        condition = latest.moncond || 'UNKNOWN';
+                    }
+                } catch (e) {}
+            }
+
+            // Fallback to NAD27 if no NAD83
+            if (north === 'N/A' && monument.NAD27_JSON && monument.NAD27_JSON !== '[]') {
+                try {
+                    const nad27Data = JSON.parse(monument.NAD27_JSON);
+                    if (Array.isArray(nad27Data) && nad27Data.length > 0) {
+                        const latest = nad27Data[nad27Data.length - 1];
+                        north = latest.north || 'N/A';
+                        east = latest.east || 'N/A';
+                        elev = latest.elev || 'N/A';
+                        condition = latest.cond || 'UNKNOWN';
+                    }
+                } catch (e) {}
+            }
+
+            return { north, east, elev, condition };
+        }
+
+        // Create popup content
+        function createPopupContent(monument, index) {
+            const selected = selectedMonuments.has(index);
+            const coords = getMostRecentCoordinate(monument);
+
+            return `
+                <div>
+                    <h3 style="margin: 0 0 10px 0;">${monument.NAME}</h3>
+                    <p style="margin: 5px 0;"><strong>Northing:</strong> ${coords.north} m</p>
+                    <p style="margin: 5px 0;"><strong>Easting:</strong> ${coords.east} m</p>
+                    <p style="margin: 5px 0;"><strong>Elevation:</strong> ${coords.elev} m</p>
+                    <p style="margin: 5px 0;"><strong>Condition:</strong> ${coords.condition}</p>
+                    <div class="popup-checkbox">
+                        <label>
+                            <input type="checkbox" ${selected ? 'checked' : ''}
+                                   onchange="toggleMonumentSelection(${index}); return false;">
+                            Select for export
+                        </label>
+                    </div>
+                    <button onclick="showMonumentDetails(monumentsData[${index}]); return false;"
+                            style="width: 100%; padding: 8px; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer; margin-top: 5px;">
+                        View Full Details
+                    </button>
+                </div>
+            `;
+        }
+
+        // Show monument details in sidebar
+        function showMonumentDetails(monument) {
+            document.getElementById('monumentName').textContent = monument.NAME;
+
+            let content = '<div>';
+
+            // Basic info
+            content += '<div class="data-section">';
+            content += '<div class="data-section-header" onclick="toggleSection(this)">Basic Information <span>▼</span></div>';
+            content += '<div class="data-section-content">';
+            content += `<div class="data-row"><div class="data-label">Name:</div><div class="data-value">${monument.NAME}</div></div>`;
+            content += `<div class="data-row"><div class="data-label">Community:</div><div class="data-value">${monument.COMMUNITY || 'N/A'}</div></div>`;
+            content += `<div class="data-row"><div class="data-label">Place:</div><div class="data-value">${monument.PLACE || 'N/A'}</div></div>`;
+            content += `<div class="data-row"><div class="data-label">Zone:</div><div class="data-value">${monument.ZONE || 'N/A'}</div></div>`;
+            content += `<div class="data-row"><div class="data-label">Latitude:</div><div class="data-value">${parseFloat(monument.LAT_DD).toFixed(8)}°</div></div>`;
+            content += `<div class="data-row"><div class="data-label">Longitude:</div><div class="data-value">${parseFloat(monument.LON_DD).toFixed(8)}°</div></div>`;
+            content += '</div></div>';
+
+            // Description
+            if (monument.DESCRIPTION) {
+                content += '<div class="data-section">';
+                content += '<div class="data-section-header" onclick="toggleSection(this)">Description <span>▼</span></div>';
+                content += '<div class="data-section-content">';
+                content += `<div class="description-text">${monument.DESCRIPTION}</div>`;
+                content += '</div></div>';
+            }
+
+            // NAD83 data
+            if (monument.NAD83_JSON && monument.NAD83_JSON !== '[]' && monument.NAD83_JSON !== '{}') {
+                try {
+                    const nad83Data = JSON.parse(monument.NAD83_JSON);
+                    if (Array.isArray(nad83Data) && nad83Data.length > 0) {
+                        content += '<div class="data-section">';
+                        content += '<div class="data-section-header" onclick="toggleSection(this)">NAD83 Data <span>▼</span></div>';
+                        content += '<div class="data-section-content">';
+
+                        nad83Data.forEach((epoch, idx) => {
+                            const epochNum = epoch.epoch || (idx + 1);
+                            const epochType = idx === 0 ? 'Original' : `Adjusted ${idx}`;
+                            const borderColor = idx === 0 ? '#3498db' : (idx === 1 ? '#e67e22' : '#9b59b6');
+
+                            content += `<div class="epoch-item" style="border-left: 4px solid ${borderColor}; margin: 10px 0; background: #f8f9fa;">`;
+                            content += `<div style="background: ${borderColor}; color: white; padding: 5px 8px; margin: -8px -8px 8px -8px; font-weight: bold; border-radius: 3px 3px 0 0;">Epoch ${epochNum} - ${epochType}</div>`;
+                            if (epoch.lat) content += `<div class="data-row"><div class="data-label">Lat (DMS):</div><div class="data-value">${epoch.lat}</div></div>`;
+                            if (epoch.lon) content += `<div class="data-row"><div class="data-label">Lon (DMS):</div><div class="data-value">${epoch.lon}</div></div>`;
+                            if (epoch.east) content += `<div class="data-row"><div class="data-label">Easting:</div><div class="data-value">${epoch.east} m</div></div>`;
+                            if (epoch.north) content += `<div class="data-row"><div class="data-label">Northing:</div><div class="data-value">${epoch.north} m</div></div>`;
+                            if (epoch.elev) content += `<div class="data-row"><div class="data-label">Elevation:</div><div class="data-value">${epoch.elev} m</div></div>`;
+                            if (epoch.geoid) content += `<div class="data-row"><div class="data-label">Geoid Und:</div><div class="data-value">${epoch.geoid} m</div></div>`;
+                            if (epoch.adj_date) content += `<div class="data-row"><div class="data-label">Adj Date:</div><div class="data-value">${epoch.adj_date}</div></div>`;
+                            if (epoch.visible) content += `<div class="data-row"><div class="data-label">Interdivisible:</div><div class="data-value">${epoch.visible}</div></div>`;
+                            if (epoch.moncond) content += `<div class="data-row"><div class="data-label">Condition:</div><div class="data-value">${epoch.moncond}</div></div>`;
+                            if (epoch.montype) content += `<div class="data-row"><div class="data-label">Type:</div><div class="data-value">${epoch.montype}</div></div>`;
+                            content += `</div>`;
+                        });
+
+                        content += '</div></div>';
+                    }
+                } catch (e) {
+                    console.error('Error parsing NAD83 data:', e);
+                }
+            }
+
+            // NAD27 data
+            if (monument.NAD27_JSON && monument.NAD27_JSON !== '[]' && monument.NAD27_JSON !== '{}') {
+                try {
+                    const nad27Data = JSON.parse(monument.NAD27_JSON);
+                    if (Array.isArray(nad27Data) && nad27Data.length > 0) {
+                        content += '<div class="data-section">';
+                        content += '<div class="data-section-header" onclick="toggleSection(this)">NAD27 Data <span>▼</span></div>';
+                        content += '<div class="data-section-content">';
+
+                        nad27Data.forEach((epoch, idx) => {
+                            const epochNum = epoch.epoch || (idx + 1);
+                            const isProvisional = epoch.cond === 'PROVISIONAL' || epoch.date === '00/00/00' || !epoch.date;
+                            const epochType = isProvisional ? 'Provisional' : 'Adjusted';
+                            const borderColor = isProvisional ? '#95a5a6' : '#27ae60';
+
+                            content += `<div class="epoch-item" style="border-left: 4px solid ${borderColor}; margin: 10px 0; background: #f8f9fa;">`;
+                            content += `<div style="background: ${borderColor}; color: white; padding: 5px 8px; margin: -8px -8px 8px -8px; font-weight: bold; border-radius: 3px 3px 0 0;">Epoch ${epochNum} - ${epochType}</div>`;
+                            if (epoch.lat) content += `<div class="data-row"><div class="data-label">Lat (DMS):</div><div class="data-value">${epoch.lat}</div></div>`;
+                            if (epoch.lon) content += `<div class="data-row"><div class="data-label">Lon (DMS):</div><div class="data-value">${epoch.lon}</div></div>`;
+                            if (epoch.east) content += `<div class="data-row"><div class="data-label">Easting:</div><div class="data-value">${epoch.east} m</div></div>`;
+                            if (epoch.north) content += `<div class="data-row"><div class="data-label">Northing:</div><div class="data-value">${epoch.north} m</div></div>`;
+                            if (epoch.elev) content += `<div class="data-row"><div class="data-label">Elevation:</div><div class="data-value">${epoch.elev} m</div></div>`;
+                            if (epoch.date) content += `<div class="data-row"><div class="data-label">Date:</div><div class="data-value">${epoch.date}</div></div>`;
+                            if (epoch.cond) content += `<div class="data-row"><div class="data-label">Condition:</div><div class="data-value">${epoch.cond}</div></div>`;
+                            content += `</div>`;
+                        });
+
+                        content += '</div></div>';
+                    }
+                } catch (e) {
+                    console.error('Error parsing NAD27 data:', e);
+                }
+            }
+
+            // Vertical data
+            if (monument.VERTICAL_JSON && monument.VERTICAL_JSON !== '[]' && monument.VERTICAL_JSON !== '{}') {
+                try {
+                    const vertData = JSON.parse(monument.VERTICAL_JSON);
+                    if (Object.keys(vertData).length > 0) {
+                        content += '<div class="data-section">';
+                        content += '<div class="data-section-header" onclick="toggleSection(this)">Vertical Control Data <span>▼</span></div>';
+                        content += '<div class="data-section-content">';
+
+                        if (vertData.agency) content += `<div class="data-row"><div class="data-label">Agency:</div><div class="data-value">${vertData.agency}</div></div>`;
+                        if (vertData.order) content += `<div class="data-row"><div class="data-label">Order:</div><div class="data-value">${vertData.order}</div></div>`;
+                        if (vertData.elev) content += `<div class="data-row"><div class="data-label">Elevation:</div><div class="data-value">${vertData.elev} m</div></div>`;
+                        if (vertData.datum) content += `<div class="data-row"><div class="data-label">Datum:</div><div class="data-value">${vertData.datum}</div></div>`;
+                        if (vertData.condition) content += `<div class="data-row"><div class="data-label">Condition:</div><div class="data-value">${vertData.condition}</div></div>`;
+                        if (vertData.vicinity) content += `<div class="data-row"><div class="data-label">Vicinity:</div><div class="data-value">${vertData.vicinity}</div></div>`;
+
+                        content += '</div></div>';
+                    }
+                } catch (e) {
+                    console.error('Error parsing Vertical data:', e);
+                }
+            }
+
+            content += '</div>';
+
+            document.getElementById('sidebarContent').innerHTML = content;
+            document.getElementById('sidebar').classList.add('active');
+        }
+
+        // Toggle section expand/collapse
+        function toggleSection(header) {
+            const content = header.nextElementSibling;
+            const arrow = header.querySelector('span');
+            content.classList.toggle('collapsed');
+            arrow.textContent = content.classList.contains('collapsed') ? '▶' : '▼';
+        }
+
+        // Close sidebar
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('active');
+        }
+
+        // Toggle selection mode
+        function toggleSelectionMode() {
+            selectionMode = !selectionMode;
+            document.getElementById('selectionModeText').textContent =
+                selectionMode ? 'Disable Selection Mode' : 'Enable Selection Mode';
+        }
+
+        // Toggle monument selection
+        function toggleMonumentSelection(index) {
+            if (selectedMonuments.has(index)) {
+                selectedMonuments.delete(index);
+            } else {
+                selectedMonuments.add(index);
+            }
+            document.getElementById('selectedCount').textContent = selectedMonuments.size;
+
+            // Update popup if open
+            updateMarkerPopup(index);
+        }
+
+        // Update marker popup
+        function updateMarkerPopup(index) {
+            const monument = monumentsData[index];
+            markersLayer.eachLayer(layer => {
+                if (layer.options.monumentIndex === index) {
+                    layer.setPopupContent(createPopupContent(monument, index));
+                }
+            });
+        }
+
+        // Clear selection
+        function clearSelection() {
+            selectedMonuments.clear();
+            document.getElementById('selectedCount').textContent = '0';
+
+            // Update all popups
+            displayMonuments();
+        }
+
+        // Remove all letters from monument name, keeping only numbers
+        function stripLetters(name) {
+            return name.replace(/[^0-9]/g, '');
+        }
+
+        // Export selected monuments to PNEZD CSV
+        function exportSelected() {
+            if (selectedMonuments.size === 0) {
+                alert('Please select at least one monument to export.');
+                return;
+            }
+
+            let csvContent = 'Point,Northing,Easting,Elevation,Description\n';
+
+            selectedMonuments.forEach(index => {
+                const monument = monumentsData[index];
+                const baseName = stripLetters(monument.NAME);
+
+                // Track which epochs exist for proper suffix assignment
+                let nad27HasProvisional = false;
+                let nad27AdjustedCount = 0;
+                let nad83OriginalExists = false;
+                let nad83AdjustedCount = 0;
+
+                // Pre-analyze NAD27 data
+                if (monument.NAD27_JSON && monument.NAD27_JSON !== '[]') {
+                    try {
+                        const nad27Data = JSON.parse(monument.NAD27_JSON);
+                        nad27Data.forEach((epoch) => {
+                            const isProvisional = epoch.cond === 'PROVISIONAL' || epoch.date === '00/00/00' || !epoch.date;
+                            if (isProvisional) {
+                                nad27HasProvisional = true;
+                            } else {
+                                nad27AdjustedCount++;
+                            }
+                        });
+                    } catch (e) {}
+                }
+
+                // Pre-analyze NAD83 data
+                if (monument.NAD83_JSON && monument.NAD83_JSON !== '[]') {
+                    try {
+                        const nad83Data = JSON.parse(monument.NAD83_JSON);
+                        nad83Data.forEach((epoch, idx) => {
+                            if (idx === 0) {
+                                nad83OriginalExists = true;
+                            } else {
+                                nad83AdjustedCount++;
+                            }
+                        });
+                    } catch (e) {}
+                }
+
+                // Export NAD27 data
+                if (monument.NAD27_JSON && monument.NAD27_JSON !== '[]') {
+                    try {
+                        const nad27Data = JSON.parse(monument.NAD27_JSON);
+                        nad27Data.forEach((epoch) => {
+                            const isProvisional = epoch.cond === 'PROVISIONAL' || epoch.date === '00/00/00' || !epoch.date;
+                            const suffix = isProvisional ? '0' : '1';
+                            const pointName = `${baseName}${suffix}`;
+                            const north = epoch.north || '';
+                            const east = epoch.east || '';
+                            const elev = epoch.elev || '';
+                            const epochType = isProvisional ? 'Provisional' : 'Adjusted';
+                            const desc = `NAD27 ${epochType} ${epoch.cond || ''}`.trim();
+
+                            csvContent += `${pointName},${north},${east},${elev},"${desc}"\n`;
+                        });
+                    } catch (e) {
+                        console.error('Error parsing NAD27 data for export:', e);
+                    }
+                }
+
+                // Export NAD83 data
+                if (monument.NAD83_JSON && monument.NAD83_JSON !== '[]') {
+                    try {
+                        const nad83Data = JSON.parse(monument.NAD83_JSON);
+                        nad83Data.forEach((epoch, idx) => {
+                            const suffix = idx === 0 ? '2' : `${3 + idx - 1}`;
+                            const pointName = `${baseName}${suffix}`;
+                            const north = epoch.north || '';
+                            const east = epoch.east || '';
+                            const elev = epoch.elev || '';
+                            const epochType = idx === 0 ? 'Original' : `Adjusted ${idx}`;
+                            const desc = `NAD83 ${epochType} ${epoch.moncond || ''} ${epoch.montype || ''}`.trim();
+
+                            csvContent += `${pointName},${north},${east},${elev},"${desc}"\n`;
+                        });
+                    } catch (e) {
+                        console.error('Error parsing NAD83 data for export:', e);
+                    }
+                }
+
+                // Export Vertical data
+                if (monument.VERTICAL_JSON && monument.VERTICAL_JSON !== '{}') {
+                    try {
+                        const vertData = JSON.parse(monument.VERTICAL_JSON);
+                        if (vertData.elev) {
+                            const pointName = `${baseName}V`;
+                            const desc = `Vertical ${vertData.order || ''} ${vertData.datum || ''} ${vertData.condition || ''}`.trim();
+
+                            csvContent += `${pointName},,,${vertData.elev},"${desc}"\n`;
+                        }
+                    } catch (e) {
+                        console.error('Error parsing Vertical data for export:', e);
+                    }
+                }
+            });
+
+            // Create download
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+
+            link.setAttribute('href', url);
+            link.setAttribute('download', `monuments_PNEZD_${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            alert(`Exported ${selectedMonuments.size} monuments to PNEZD CSV format.`);
+        }
+
+        // Search monuments
+        function searchMonuments() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const resultsContainer = document.getElementById('searchResults');
+
+            if (query.length < 2) {
+                resultsContainer.innerHTML = '';
+                return;
+            }
+
+            const results = monumentsData
+                .map((monument, index) => ({ monument, index }))
+                .filter(({ monument }) => {
+                    return monument.NAME.toLowerCase().includes(query) ||
+                           (monument.COMMUNITY && monument.COMMUNITY.toLowerCase().includes(query)) ||
+                           (monument.PLACE && monument.PLACE.toLowerCase().includes(query));
+                })
+                .slice(0, 20); // Limit to 20 results
+
+            if (results.length === 0) {
+                resultsContainer.innerHTML = '<div class="no-results">No monuments found</div>';
+                return;
+            }
+
+            let html = '';
+            results.forEach(({ monument, index }) => {
+                html += `
+                    <div class="search-result-item" onclick="zoomToMonument(${index})">
+                        <strong>${monument.NAME}</strong>
+                        <small>${monument.COMMUNITY || 'Unknown Community'} ${monument.PLACE ? '• ' + monument.PLACE : ''}</small>
+                    </div>
+                `;
+            });
+
+            resultsContainer.innerHTML = html;
+        }
+
+        // Zoom to monument
+        function zoomToMonument(index) {
+            const monument = monumentsData[index];
+            const lat = parseFloat(monument.LAT_DD);
+            const lon = parseFloat(monument.LON_DD);
+
+            // Zoom to monument
+            map.setView([lat, lon], 15);
+
+            // Find and open the marker popup
+            markersLayer.eachLayer(layer => {
+                if (layer.options.monumentIndex === index) {
+                    // If in cluster, spiderfy
+                    if (layer._icon) {
+                        layer.openPopup();
+                    } else {
+                        // Zoom until marker is visible
+                        setTimeout(() => {
+                            markersLayer.eachLayer(l => {
+                                if (l.options.monumentIndex === index) {
+                                    l.openPopup();
+                                }
+                            });
+                        }, 500);
+                    }
+                }
+            });
+
+            // Clear search results
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchResults').innerHTML = '';
+        }
+
+        // Initialize map on page load
+        document.addEventListener('DOMContentLoaded', initMap);
+    </script>
+</body>
+</html>
