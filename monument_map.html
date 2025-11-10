@@ -777,7 +777,7 @@
                             const east = epoch.east || '';
                             const elev = epoch.elev || '';
                             const epochType = isProvisional ? 'Provisional' : 'Adjusted';
-                            const desc = `NAD27 ${epochType} ${epoch.cond || ''}`.trim();
+                            const desc = `NAD27 ${epochType}`;
 
                             csvContent += `${pointName},${north},${east},${elev},"${desc}"\n`;
                         });
@@ -797,7 +797,7 @@
                             const east = epoch.east || '';
                             const elev = epoch.elev || '';
                             const epochType = idx === 0 ? 'Original' : `Adjusted ${idx}`;
-                            const desc = `NAD83 ${epochType} ${epoch.moncond || ''} ${epoch.montype || ''}`.trim();
+                            const desc = `NAD83 ${epochType} ${epoch.montype || ''}`.trim();
 
                             csvContent += `${pointName},${north},${east},${elev},"${desc}"\n`;
                         });
@@ -812,7 +812,7 @@
                         const vertData = JSON.parse(monument.VERTICAL_JSON);
                         if (vertData.elev) {
                             const pointName = `${baseName}V`;
-                            const desc = `Vertical ${vertData.order || ''} ${vertData.datum || ''} ${vertData.condition || ''}`.trim();
+                            const desc = `Vertical ${vertData.order || ''} ${vertData.datum || ''}`.trim();
 
                             csvContent += `${pointName},,,${vertData.elev},"${desc}"\n`;
                         }
